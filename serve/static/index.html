@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini ChatGPT</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; }
+    #chat { border: 1px solid #ddd; border-radius: 8px; padding: 16px; min-height: 400px; }
+    .user { text-align: right; margin: 8px 0; }
+    .assistant { text-align: left; margin: 8px 0; white-space: pre-wrap; }
+    form { display: flex; gap: 8px; margin-top: 12px; }
+    input { flex: 1; padding: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Mini ChatGPT</h1>
+  <div id="chat"></div>
+  <form id="form"><input id="msg" placeholder="Say something" autocomplete="off"><button>Send</button></form>
+  <script>
+    // TODO 1: keep a messages array of {role, content}
+    // TODO 2: on submit, push the user message, show it, POST to /chat
+    // TODO 3: read the stream with response.body.getReader() and add text to the assistant bubble as it arrives
+    // TODO 4: when the stream ends, push the full assistant reply into messages
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Install PyTorch first, built for CUDA 12.8 so it works on the RTX 5060 Ti:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+# For torch.compile on Windows also run:
+#   pip install triton-windows
+numpy
+tokenizers
+tiktoken
+datasets
+pyarrow
+mlflow
+fastapi
+uvicorn
+tqdm

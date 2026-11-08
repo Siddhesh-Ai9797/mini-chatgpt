@@ -1,0 +1,8 @@
+artifacts/
+mlruns/
+__pycache__/
+*.pt
+*.npy
+.ipynb_checkpoints/
+.env
+data/sample.txt

@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mini-chatgpt
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mini-chatgpt
+  template:
+    metadata:
+      labels:
+        app: mini-chatgpt
+    spec:
+      containers:
+        - name: server
+          image: mini-chatgpt:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          resources:
+            limits:
+              nvidia.com/gpu: 1        # needs the NVIDIA device plugin in your cluster
+              memory: "8Gi"
+            requests:
+              memory: "4Gi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 20
+          volumeMounts:
+            - name: checkpoints
+              mountPath: /app/artifacts/checkpoints
+      volumes:
+        - name: checkpoints
+          hostPath:
+            path: /mnt/mini-chatgpt/checkpoints   # TODO: point at your checkpoint folder
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mini-chatgpt
+spec:
+  type: NodePort
+  selector:
+    app: mini-chatgpt
+  ports:
+    - port: 8000
+      targetPort: 8000
+      nodePort: 30800
