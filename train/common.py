@@ -3,9 +3,30 @@ Helpers shared by all four training stages.
 """
 import math
 import os
+import sys
 from pathlib import Path
 
 import torch
+
+
+def arg(name, default=None):
+    """Read a setting like --out=/some/path from the command line."""
+    for a in sys.argv[1:]:
+        if a.startswith(f"--{name}="):
+            return a.split("=", 1)[1]
+    return default
+
+
+def load_model(path, device="cuda"):
+    """Build a GPT with the size saved inside the checkpoint, then load its weights.
+    Works for the 110M and the 514M models without changing any code."""
+    from config import ModelConfig
+    from model.gpt import GPT
+    state = torch.load(path, map_location="cpu", weights_only=False)
+    cfg = ModelConfig(**state["config"]) if state.get("config") else ModelConfig()
+    model = GPT(cfg).to(device)
+    model.load_state_dict(state["model"])
+    return model, cfg, state
 
 
 def setup_device(seed):
@@ -47,13 +68,14 @@ def estimate_loss(model, loader, batches, autocast):
     return total / batches
 
 
-def save_checkpoint(ckpt_dir, model, optimizer, step, config, loader_state=None):
+def save_checkpoint(ckpt_dir, model, optimizer, step, config, loader_state=None,
+                    weights_copy=True):
     os.makedirs(ckpt_dir, exist_ok=True)
     raw = getattr(model, "_orig_mod", model)          # unwrap torch.compile
 
-    # small file with only the weights, kept for every save
     weights = {"model": raw.state_dict(), "step": step, "config": config}
-    torch.save(weights, os.path.join(ckpt_dir, f"step_{step:05d}.pt"))
+    if weights_copy:                                   # small file to keep
+        torch.save(weights, os.path.join(ckpt_dir, f"step_{step:05d}.pt"))
 
     # big file with everything needed to resume, overwritten each time
     full = {**weights, "optimizer": optimizer.state_dict(), "loader": loader_state}
