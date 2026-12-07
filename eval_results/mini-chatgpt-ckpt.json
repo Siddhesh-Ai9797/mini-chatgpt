@@ -1,0 +1,10 @@
+{
+  "hellaswag": 0.37930691097390956,
+  "arc_easy_cloze": 0.571969696969697,
+  "arc_challenge_cloze": 0.3148464163822526,
+  "arc_easy_letter": 0.4364478114478115,
+  "arc_challenge_letter": 0.28071672354948807,
+  "sciq_letter": 0.468,
+  "sciq_open": 0.207,
+  "basic_qa": 0.8
+}

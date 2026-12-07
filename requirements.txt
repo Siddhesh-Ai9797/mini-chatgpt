@@ -11,3 +11,5 @@ mlflow
 fastapi
 uvicorn
 tqdm
+sentence-transformers
+huggingface_hub

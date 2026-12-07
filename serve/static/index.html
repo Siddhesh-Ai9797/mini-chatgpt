@@ -1,27 +1,324 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mini ChatGPT</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; }
-    #chat { border: 1px solid #ddd; border-radius: 8px; padding: 16px; min-height: 400px; }
-    .user { text-align: right; margin: 8px 0; }
-    .assistant { text-align: left; margin: 8px 0; white-space: pre-wrap; }
-    form { display: flex; gap: 8px; margin-top: 12px; }
-    input { flex: 1; padding: 10px; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MEDHAXIS // core</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#090A0F; --pane:#12141D; --pane2:#181B27; --line:#232838;
+  --cyan:#00F0FF; --yellow:#FCEE0A; --red:#FF2A6D; --green:#39FF88;
+  --text:#D7DCE8; --dim:#7A8299;
+  --mono:'JetBrains Mono',monospace; --head:'Space Grotesk',sans-serif; --body:'Inter',sans-serif;
+  --cut:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--body);font-size:15px;overflow:hidden;
+  background-image:linear-gradient(rgba(0,240,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,240,255,.03) 1px,transparent 1px);
+  background-size:40px 40px}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+.cut{clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)))}
+.app{display:grid;grid-template-columns:270px 1fr;grid-template-rows:56px 1fr 34px;height:100vh}
+
+/* top bar */
+header{grid-column:1/3;display:flex;align-items:center;gap:18px;padding:0 20px;border-bottom:1px solid var(--line);background:rgba(18,20,29,.85)}
+.logo{font-family:var(--head);font-weight:700;font-size:20px;letter-spacing:3px;color:var(--cyan);text-shadow:0 0 12px rgba(0,240,255,.6)}
+.logo b{color:var(--yellow);text-shadow:0 0 12px rgba(252,238,10,.5)}
+.blink{display:inline-block;width:10px;height:18px;background:var(--cyan);margin-left:4px;vertical-align:-3px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.tag{font-family:var(--mono);font-size:11px;color:var(--dim);border:1px solid var(--line);padding:3px 8px;letter-spacing:1px}
+.online{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--green);display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
+.offline{color:var(--red)} .offline .dot{background:var(--red);box-shadow:0 0 10px var(--red)}
+.menu{display:none;background:none;border:1px solid var(--line);color:var(--cyan);font-family:var(--mono);padding:4px 10px;cursor:pointer}
+
+/* sidebar */
+aside{border-right:1px solid var(--line);background:rgba(18,20,29,.7);display:flex;flex-direction:column;overflow:hidden}
+.side-sec{padding:16px;border-bottom:1px solid var(--line)}
+.label{font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--dim);margin-bottom:10px}
+.btn{width:100%;background:var(--yellow);color:#000;border:0;font-family:var(--head);font-weight:700;letter-spacing:2px;padding:11px;cursor:pointer;font-size:13px}
+.btn:hover{box-shadow:0 0 18px rgba(252,238,10,.6)}
+.sessions{flex:1;overflow-y:auto;padding:8px}
+.sess{font-family:var(--mono);font-size:12px;color:var(--dim);padding:9px 10px;cursor:pointer;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;justify-content:space-between;gap:8px}
+.sess:hover{color:var(--text);background:var(--pane2)}
+.sess.on{color:var(--cyan);border-left-color:var(--cyan);background:rgba(0,240,255,.06)}
+.sess .x{opacity:0;color:var(--red)} .sess:hover .x{opacity:1}
+.row{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:12px;margin:8px 0}
+.switch{width:38px;height:20px;background:var(--line);position:relative;cursor:pointer;border:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;background:var(--dim);transition:.2s}
+.switch.on{background:rgba(0,240,255,.25)} .switch.on::after{left:21px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+input[type=range]{width:100%;accent-color:var(--cyan)}
+.spec{font-family:var(--mono);font-size:11px;color:var(--dim);line-height:1.9}
+.spec span{color:var(--text)}
+
+/* chat */
+main{display:flex;flex-direction:column;overflow:hidden;position:relative}
+.feed{flex:1;overflow-y:auto;padding:28px 0 20px}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+.msg{margin-bottom:22px;animation:in .25s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.who{font-family:var(--mono);font-size:11px;letter-spacing:2px;margin-bottom:7px}
+.user .who{color:var(--yellow)} .bot .who{color:var(--cyan)}
+.user .body{font-family:var(--mono);color:var(--yellow);font-size:14px;white-space:pre-wrap;padding-left:14px;border-left:2px solid var(--yellow)}
+.bot .card{background:var(--pane);border:1px solid var(--line);padding:16px 18px;position:relative}
+.bot .card::before{content:"";position:absolute;left:0;top:0;width:3px;height:100%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.bot.live .card{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 1px rgba(0,240,255,.5),0 0 24px rgba(0,240,255,.25)}}
+.text{line-height:1.65;white-space:pre-wrap;word-wrap:break-word}
+.cursor{display:inline-block;width:8px;height:16px;background:var(--cyan);vertical-align:-2px;margin-left:2px;animation:blink .8s steps(1) infinite}
+.stat{font-family:var(--mono);font-size:12px;color:var(--dim)}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.badge{font-family:var(--mono);font-size:10px;letter-spacing:1.5px;padding:4px 9px;border:1px solid}
+.b-search{color:var(--cyan);border-color:rgba(0,240,255,.5);background:rgba(0,240,255,.07)}
+.b-memory{color:var(--yellow);border-color:rgba(252,238,10,.5);background:rgba(252,238,10,.06)}
+.b-meta{color:var(--dim);border-color:var(--line)}
+.src{margin-top:12px;border:1px solid var(--line);background:var(--pane2);font-size:13px}
+.src summary{cursor:pointer;padding:9px 12px;font-family:var(--mono);font-size:12px;color:var(--cyan);list-style:none;display:flex;justify-content:space-between}
+.src summary::-webkit-details-marker{display:none}
+.src p{padding:0 12px 12px;color:var(--dim);line-height:1.6}
+.src a{color:var(--cyan)}
+
+/* empty state */
+.hero{text-align:center;padding:9vh 20px 0}
+.hero h1{font-family:var(--head);font-size:clamp(34px,6vw,64px);letter-spacing:6px;color:var(--cyan);text-shadow:0 0 30px rgba(0,240,255,.5)}
+.hero h1 b{color:var(--yellow)}
+.hero p{color:var(--dim);margin:12px 0 30px;font-family:var(--mono);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:700px;margin:0 auto}
+.chip{background:var(--pane);border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:12px;padding:10px 14px;cursor:pointer}
+.chip:hover{border-color:var(--cyan);color:var(--cyan)}
+
+/* input */
+.composer{padding:0 0 18px}
+.box{background:var(--pane);border:1px solid var(--line);display:flex;align-items:flex-end;gap:10px;padding:12px 14px}
+.box:focus-within{border-color:rgba(0,240,255,.6);box-shadow:0 0 20px rgba(0,240,255,.15)}
+.prompt{font-family:var(--mono);font-size:13px;color:var(--cyan);padding-bottom:3px;white-space:nowrap}
+textarea{flex:1;background:none;border:0;outline:0;color:var(--text);font-family:var(--mono);font-size:14px;resize:none;max-height:180px;line-height:1.5}
+.send{background:var(--cyan);color:#000;border:0;font-family:var(--head);font-weight:700;letter-spacing:2px;padding:9px 16px;cursor:pointer;font-size:12px}
+.send:hover{box-shadow:0 0 16px rgba(0,240,255,.7)}
+.send.stop{background:var(--red);color:#fff}
+.hint{font-family:var(--mono);font-size:10px;color:var(--dim);margin-top:8px;letter-spacing:1px;text-align:center}
+
+/* telemetry */
+footer{grid-column:1/3;border-top:1px solid var(--line);background:var(--pane);display:flex;align-items:center;gap:22px;padding:0 20px;font-family:var(--mono);font-size:11px;color:var(--dim);overflow-x:auto;white-space:nowrap}
+footer b{color:var(--cyan);font-weight:600}
+footer .y{color:var(--yellow)}
+
+@media (max-width:820px){
+  .app{grid-template-columns:1fr}
+  aside{position:fixed;top:56px;bottom:34px;left:0;width:270px;z-index:20;transform:translateX(-100%);transition:.25s}
+  aside.open{transform:none}
+  .menu{display:block}
+  .tag{display:none}
+  .wrap{padding:0 16px}
+}
+</style>
 </head>
 <body>
-  <h1>Mini ChatGPT</h1>
-  <div id="chat"></div>
-  <form id="form"><input id="msg" placeholder="Say something" autocomplete="off"><button>Send</button></form>
-  <script>
-    // TODO 1: keep a messages array of {role, content}
-    // TODO 2: on submit, push the user message, show it, POST to /chat
-    // TODO 3: read the stream with response.body.getReader() and add text to the assistant bubble as it arrives
-    // TODO 4: when the stream ends, push the full assistant reply into messages
-  </script>
+<div class="app">
+  <header>
+    <button class="menu" id="menu">MENU</button>
+    <div class="logo">MEDH<b>AXIS</b>//<span class="blink"></span></div>
+    <div class="tag" id="tagModel">CORE OF INTELLIGENCE</div>
+    <div class="online offline" id="online"><span class="dot"></span><span id="onlineText">CONNECTING</span></div>
+  </header>
+
+  <aside id="side">
+    <div class="side-sec"><button class="btn cut" id="newBtn">+ NEW SESSION</button></div>
+    <div class="label" style="padding:14px 16px 0">SESSIONS</div>
+    <div class="sessions" id="sessions"></div>
+    <div class="side-sec">
+      <div class="label">CONTROLS</div>
+      <div class="row"><span>WIKIPEDIA SEARCH</span><button class="switch on" id="searchSw" aria-label="search"></button></div>
+      <div class="row"><span>TEMPERATURE</span><span id="tempVal" style="color:var(--cyan)">0.0</span></div>
+      <input type="range" id="temp" min="0" max="1" step="0.1" value="0">
+    </div>
+    <div class="side-sec">
+      <div class="label">SYSTEM</div>
+      <div class="spec" id="spec">loading...</div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="feed" id="feed"><div class="wrap" id="msgs"></div></div>
+    <div class="composer"><div class="wrap">
+      <div class="box cut">
+        <span class="prompt">medhaxis@core:~$</span>
+        <textarea id="input" rows="1" placeholder="ask anything..."></textarea>
+        <button class="send cut" id="send">SEND</button>
+      </div>
+      <div class="hint">ENTER TO SEND // SHIFT+ENTER FOR NEW LINE // ANSWERS FROM A 514M MODEL CAN BE WRONG</div>
+    </div></div>
+  </main>
+
+  <footer>
+    <span>ROUTE <b id="tRoute">--</b></span>
+    <span>MATCH <b id="tMatch">--</b></span>
+    <span>TOK/S <b id="tSpeed">--</b></span>
+    <span>FIRST TOKEN <b id="tFirst">--</b></span>
+    <span>TOTAL <b id="tTotal">--</b></span>
+    <span>TOKENS <b id="tTok">--</b></span>
+    <span>VRAM <b id="tVram">--</b></span>
+    <span class="y" id="tState">IDLE</span>
+  </footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const EXAMPLES = ["Who painted The Starry Night?", "What is the capital of Australia?",
+  "Who are you?", "What is the weather in Chicago today?", "Who invented the World Wide Web?",
+  "Explain photosynthesis simply."];
+const store = {
+  get(k, d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch(e){ return d } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch(e){} }
+};
+let sessions = store.get("mx_sessions", []);
+let current = store.get("mx_current", null);
+let search = store.get("mx_search", true);
+let busy = null;
+
+function save(){ store.set("mx_sessions", sessions); store.set("mx_current", current); }
+function sess(){ return sessions.find(s => s.id === current); }
+function esc(s){ return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+function newSession(){
+  const s = {id: Date.now().toString(36), title: "new session", msgs: []};
+  sessions.unshift(s); current = s.id; save(); render(); $("input").focus();
+}
+
+function renderSessions(){
+  $("sessions").innerHTML = sessions.map(s =>
+    `<div class="sess ${s.id===current?'on':''}" data-id="${s.id}"><span>&gt; ${esc(s.title)}</span><span class="x" data-del="${s.id}">x</span></div>`).join("");
+}
+
+function botHTML(m){
+  let h = `<div class="who">MEDHAXIS</div><div class="card cut"><div class="text">${esc(m.text||"")}${m.live?'<span class="cursor"></span>':''}</div>`;
+  if (m.status && !m.text) h = h.replace('<div class="text">', `<div class="text"><span class="stat">${m.status}...</span>`);
+  if (m.route){
+    const isSearch = m.route === "search";
+    h += `<div class="badges"><span class="badge ${isSearch?'b-search':'b-memory'}">${isSearch?'SOURCE: WIKIPEDIA':(m.route==='no source'?'NO MATCHING SOURCE // MEMORY':'FROM MEMORY // MAY BE WRONG')}</span>`;
+    if (m.match != null) h += `<span class="badge b-meta">MATCH ${m.match.toFixed(2)}</span>`;
+    if (m.stats) h += `<span class="badge b-meta">${m.stats.tok_s} TOK/S</span>`;
+    h += `</div>`;
+    for (const s of (m.sources||[])){
+      const url = "https://simple.wikipedia.org/wiki/" + encodeURIComponent(s.title.replace(/ /g,"_"));
+      h += `<details class="src"><summary><span>[1] ${esc(s.title)}</span><span>view passage</span></summary><p>${esc(s.text)}<br><br><a href="${url}" target="_blank" rel="noopener">open on Wikipedia</a></p></details>`;
+    }
+  }
+  return h + `</div>`;
+}
+
+function render(){
+  renderSessions();
+  const s = sess();
+  if (!s || !s.msgs.length){
+    $("msgs").innerHTML = `<div class="hero"><h1>MEDH<b>AXIS</b></h1><p>514M parameters // trained from scratch // wikipedia search online</p>
+      <div class="chips">${EXAMPLES.map(e=>`<button class="chip cut">${esc(e)}</button>`).join("")}</div></div>`;
+    return;
+  }
+  $("msgs").innerHTML = s.msgs.map((m,i) => m.role === "user"
+    ? `<div class="msg user"><div class="who">YOU</div><div class="body">${esc(m.text)}</div></div>`
+    : `<div class="msg bot ${m.live?'live':''}" id="m${i}">${botHTML(m)}</div>`).join("");
+  $("feed").scrollTop = $("feed").scrollHeight;
+}
+
+function updateLive(i){
+  const s = sess(), el = $("m"+i);
+  if (!el) return;
+  el.className = "msg bot " + (s.msgs[i].live ? "live" : "");
+  el.innerHTML = botHTML(s.msgs[i]);
+  const f = $("feed");
+  if (f.scrollHeight - f.scrollTop - f.clientHeight < 160) f.scrollTop = f.scrollHeight;
+}
+
+async function send(text){
+  text = (text ?? $("input").value).trim();
+  if (!text || busy) return;
+  if (!sess()) newSession();
+  const s = sess();
+  if (!s.msgs.length) s.title = text.slice(0, 40);
+  const history = s.msgs.filter(m => !m.error).map(m => ({role: m.role, content: m.text}));
+  s.msgs.push({role:"user", text});
+  s.msgs.push({role:"assistant", text:"", live:true, status: search ? "searching" : "thinking"});
+  const i = s.msgs.length - 1, m = s.msgs[i];
+  $("input").value = ""; grow(); render();
+  busy = new AbortController();
+  $("send").textContent = "STOP"; $("send").classList.add("stop");
+  $("tState").textContent = "GENERATING";
+  try{
+    const res = await fetch("/api/chat", {method:"POST", headers:{"Content-Type":"application/json"}, signal: busy.signal,
+      body: JSON.stringify({message:text, history, search, temperature: parseFloat($("temp").value)})});
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    while (true){
+      const {value, done} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream:true});
+      let k;
+      while ((k = buf.indexOf("\n\n")) >= 0){
+        const line = buf.slice(0, k); buf = buf.slice(k + 2);
+        if (!line.startsWith("data: ")) continue;
+        const ev = JSON.parse(line.slice(6));
+        if (ev.type === "status") m.status = ev.text;
+        if (ev.type === "meta"){ m.route = ev.route; m.sources = ev.sources; m.match = ev.match;
+          $("tRoute").textContent = ev.route.toUpperCase(); $("tMatch").textContent = ev.match==null ? "--" : ev.match.toFixed(2); }
+        if (ev.type === "token") m.text += ev.text;
+        if (ev.type === "done"){ m.stats = ev; telemetry(ev); }
+        updateLive(i);
+      }
+    }
+  }catch(e){
+    if (e.name !== "AbortError"){ m.text = m.text || "connection lost. is the server running?"; m.error = true; setOnline(false); }
+  }
+  m.live = false; m.text = m.text.trim() || (m.error ? m.text : "[stopped]");
+  busy = null; save(); updateLive(i);
+  $("send").textContent = "SEND"; $("send").classList.remove("stop"); $("tState").textContent = "IDLE";
+}
+
+function telemetry(e){
+  $("tRoute").textContent = e.route.toUpperCase(); $("tSpeed").textContent = e.tok_s;
+  $("tFirst").textContent = e.first_ms + " ms"; $("tTotal").textContent = (e.total_ms/1000).toFixed(1) + " s";
+  $("tTok").textContent = e.tokens; $("tVram").textContent = e.vram_gb + " GB";
+}
+
+function setOnline(on){
+  $("online").classList.toggle("offline", !on);
+  $("onlineText").textContent = on ? "ONLINE" : "OFFLINE";
+}
+
+async function status(){
+  try{
+    const r = await (await fetch("/api/status")).json();
+    setOnline(true);
+    $("spec").innerHTML = `MODEL <span>${r.name}</span><br>PARAMS <span>${(r.params/1e6).toFixed(0)}M</span><br>LAYERS <span>${r.layers ?? "--"}</span><br>
+      CONTEXT <span>${r.context} tok</span><br>INDEX <span>${r.passages.toLocaleString()} passages</span><br>GPU <span>${esc(r.gpu)}</span><br>
+      WEIGHTS <span>${esc(r.checkpoint)}</span>`;
+    $("tVram").textContent = r.vram_gb + " GB";
+  }catch(e){ setOnline(false); $("spec").textContent = "server offline. run: python -m serve.app"; }
+}
+
+function grow(){ const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 180) + "px"; }
+
+$("input").addEventListener("input", grow);
+$("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); send(); } });
+$("send").onclick = () => busy ? busy.abort() : send();
+$("newBtn").onclick = newSession;
+$("menu").onclick = () => $("side").classList.toggle("open");
+$("msgs").addEventListener("click", e => { if (e.target.classList.contains("chip")) send(e.target.textContent); });
+$("sessions").addEventListener("click", e => {
+  const del = e.target.dataset.del;
+  if (del){ sessions = sessions.filter(s => s.id !== del); if (current === del) current = sessions[0]?.id ?? null; save(); render(); return; }
+  const row = e.target.closest(".sess");
+  if (row && !busy){ current = row.dataset.id; save(); render(); $("side").classList.remove("open"); }
+});
+$("searchSw").classList.toggle("on", search);
+$("searchSw").onclick = () => { search = !search; store.set("mx_search", search); $("searchSw").classList.toggle("on", search); };
+$("temp").oninput = () => $("tempVal").textContent = parseFloat($("temp").value).toFixed(1);
+
+render(); status(); setInterval(status, 15000);
+</script>
 </body>
 </html>
